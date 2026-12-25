@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Reich des Nordens – Die Reiche von Ardun</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --bg:#17110d; --panel:#2a1f18; --panel2:#35271d; --gold:#d6a84f; --gold2:#f0cf87;
+    --text:#f3e6cf; --muted:#b9a58a; --green:#6f9b4f; --red:#a84f45; --border:#5c4430;
+    --parchment:#d9c59a;
+  }
+  html,body { margin:0; padding:0; min-height:100%; }
+  body {
+    background:radial-gradient(circle at 20% 0%,#3b2a1e 0%,transparent 45%),
+               radial-gradient(circle at 90% 100%,#2b2017 0%,transparent 40%),var(--bg);
+    color:var(--text); font-family:Georgia,'Times New Roman',serif; overflow-x:hidden;
+  }
+  button { font-family:inherit; cursor:pointer; }
+  .hidden { display:none !important; }
+
+  /* ---------- Start / Fantasy-Karte ---------- */
+  #startScreen { position:fixed; inset:0; width:100%; height:100dvh; padding:0; overflow:hidden; background:#17110d; }
+  .maphead {
+    position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:8;
+    display:flex; flex-direction:column; align-items:center; gap:2px; pointer-events:none;
+    width:96%; text-align:center;
+  }
+  .maptitle-ui {
+    color:var(--gold2); font-size:clamp(19px,3.4vw,29px); font-weight:bold; letter-spacing:2px;
+    text-shadow:0 2px 5px #000,0 0 20px rgba(214,168,79,.5); white-space:nowrap;
+  }
+  .maphint {
+    color:#f1e5cc; font-size:10px; letter-spacing:.4px; text-shadow:0 1px 4px #000;
+    background:rgba(27,20,16,.55); border:1px solid rgba(240,207,135,.2);
+    border-radius:20px; padding:3px 10px;
+  }
+  .mapframe {
+    position:absolute; inset:0; width:100%; height:100%; padding:0; overflow:hidden;
+    background:linear-gradient(180deg,#7d9c93 0%,#506f68 100%);
+    cursor:grab; touch-action:none;
+  }
+  .mapframe.dragging { cursor:grabbing; }
+  .mapframe::before {
+    content:''; position:absolute; inset:5px; border:1px solid rgba(240,207,135,.42);
+    border-radius:4px; pointer-events:none; z-index:4;
+  }
+  .fantasymap {
+    display:block; width:100%; height:100%; background:#b7a77f;
+    transform-origin:center center; will-change:transform;
+  }
+  .mapcontrols {
+    position:absolute; top:12px; right:12px; z-index:10; display:flex; flex-direction:column; gap:6px;
+  }
+  .mapcontrols button {
+    width:40px; height:40px; border-radius:9px; border:1px solid rgba(240,207,135,.5);
+    background:rgba(42,31,24,.88); color:var(--gold2); font-size:22px; line-height:1;
+    box-shadow:0 3px 10px rgba(0,0,0,.4); backdrop-filter:blur(5px);
+  }
+  .mapcontrols button:active { transform:scale(.95); }
+  .mapcontrols #zoomReset { font-size:16px; }
+  .legendbtn {
+    position:absolute; left:12px; top:12px; z-index:10; padding:7px 11px;
+    border-radius:9px; border:1px solid rgba(240,207,135,.45); background:rgba(42,31,24,.88);
+    color:var(--gold2); font-size:11px; backdrop-filter:blur(5px);
+  }
+  .maplegend {
+    position:absolute; z-index:10; top:50px; left:12px; margin:0; padding:8px 10px;
+    display:flex; flex-direction:column; gap:3px; font-size:10px; color:#eadfc6;
+    background:rgba(30,22,14,.92); border:1px solid rgba(240,207,135,.32);
+    border-radius:9px; max-width:180px; box-shadow:0 6px 18px rgba(0,0,0,.35);
+  }
+  .startpanel {
+    position:absolute; z-index:9; left:50%; bottom:12px; transform:translateX(-50%);
+    width:calc(100% - 18px); max-width:720px; display:flex; flex-direction:column; gap:7px;
+  }
+  .plotinfo {
+    width:100%; margin:0; padding:10px 13px;
+    border:1px solid rgba(240,207,135,.42); border-radius:11px;
+    background:rgba(36,26,19,.94); backdrop-filter:blur(8px); min-height:64px;
+    box-shadow:0 8px 26px rgba(0,0,0,.45);
+  }
+  .namefields { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px; }
+  .namefields label { display:flex; flex-direction:column; gap:2px; font-size:9px; letter-spacing:.6px;
+    text-transform:uppercase; color:#cdbb9f; }
+  .namefields input {
+    width:100%; min-width:0; background:#1c140f; color:var(--text); border:1px solid var(--border);
+    border-radius:7px; padding:7px 8px; font-family:inherit; font-size:13px; outline:none;
+  }
+  .namefields input:focus { border-color:var(--gold); }
+  .plotinfo h3 { margin:0 0 3px; color:var(--gold2); font-size:14px; }
+  .plotinfo p { margin:0; color:#cdbb9f; font-size:11px; line-height:1.35; }
+  .plotinfo .bonuses { display:flex; gap:5px; flex-wrap:wrap; margin-top:5px; }
+  .pill { background:#211811; border:1px solid var(--border); border-radius:20px; padding:2px 8px; font-size:10px; color:#a9cf82; }
+  #startBtn { width:100%; padding:13px; font-size:16px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+
+  .site { cursor:pointer; }
+  .site .ring { fill:rgba(28,20,13,.35); stroke:#f0cf87; stroke-width:1.5; transition:.15s; }
+  .site .dot { fill:#2c1e13; stroke:#f0cf87; stroke-width:2; }
+  .site .num { fill:#f0cf87; font-family:Georgia,serif; font-size:9px; font-weight:bold; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+  .site .label {
+    fill:#2a1c10; font-family:Georgia,serif; font-size:11px; font-weight:bold; text-anchor:middle;
+    paint-order:stroke; stroke:#e4d4ac; stroke-width:3px; stroke-linejoin:round; pointer-events:none;
+  }
+  .site:hover .ring, .site.chosen .ring { fill:rgba(240,207,135,.35); stroke:#fff3c9; }
+  .site.chosen .ring { stroke-width:3; filter:url(#glow); }
+  .site.chosen .dot { fill:#7a3b25; }
+  .maptitle { fill:#3a2917; font-family:Georgia,serif; font-size:27px; font-weight:bold; letter-spacing:5px; text-anchor:middle; }
+  .mapsub { fill:#5a4228; font-family:Georgia,serif; font-size:10px; letter-spacing:3px; text-anchor:middle; }
+  .regionlabel { fill:#4a3520; font-family:Georgia,serif; font-size:12px; font-weight:bold; letter-spacing:2.5px; text-anchor:middle; opacity:.75; }
+  .maplegend {
+    position:absolute; top:11px; left:11px; z-index:6; display:flex; flex-direction:column;
+    gap:3px; flex-wrap:wrap; justify-content:flex-start; margin:0; padding:7px 10px;
+    font-size:10px; color:#eadfc6; background:rgba(30,22,14,.72);
+    border:1px solid rgba(240,207,135,.28); border-radius:9px; max-width:190px;
+  }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+
+  .plotinfo {
+    position:absolute; z-index:7; left:50%; bottom:76px; transform:translateX(-50%);
+    width:calc(100% - 20px); max-width:760px; margin:0; padding:10px 13px;
+    border:1px solid rgba(240,207,135,.4); border-radius:11px;
+    background:rgba(42,31,24,.93); backdrop-filter:blur(7px); min-height:66px;
+    box-shadow:0 8px 28px rgba(0,0,0,.45);
+  }
+  .plotinfo h3 { margin:0 0 4px; color:var(--gold2); font-size:16px; }
+  .plotinfo p { margin:0; color:var(--muted); font-size:12px; line-height:1.4; }
+  .plotinfo .bonuses { display:flex; gap:7px; flex-wrap:wrap; margin-top:7px; }
+  .pill { background:#211811; border:1px solid var(--border); border-radius:20px; padding:3px 9px; font-size:11px; color:#a9cf82; }
+  .btn {
+    border:2px solid #7a5a35; background:linear-gradient(#4a3522,#332419); color:var(--gold2);
+    padding:10px 15px; border-radius:9px; font-size:14px; font-weight:bold; box-shadow:0 2px 0 #120d09;
+  }
+  .btn:active { transform:translateY(1px); box-shadow:0 1px 0 #120d09; }
+  .btn:disabled { opacity:.42; cursor:not-allowed; }
+  .btn.gold { background:linear-gradient(#d9ad57,#a87a2f); color:#24170b; border-color:#f0d38c; }
+  .btn.small { padding:7px 10px; font-size:12px; }
+  #startBtn {
+    position:absolute; z-index:8; left:50%; bottom:14px; transform:translateX(-50%);
+    width:calc(100% - 20px); max-width:760px; margin:0; padding:13px; font-size:17px;
+    box-shadow:0 4px 18px rgba(0,0,0,.55);
+  }
+  @media (max-height:600px) {
+    .subtitle { display:none; }
+    .maplegend { display:none; }
+    .plotinfo { bottom:70px; }
+  }
+
+  /* ---------- Spiel ---------- */
+  #game { max-width:980px; margin:0 auto; padding:9px 9px 90px; }
+  .topbar { position:sticky; top:0; z-index:30; margin:0 -9px 9px; padding:8px 9px;
+    background:rgba(23,17,13,.95); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); }
+  .cityline { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .cityname { color:var(--gold2); font-size:16px; font-weight:bold; }
+  .cityname small { display:block; color:var(--muted); font-size:10px; font-weight:normal; }
+  .resbar { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+  .res { flex:1 1 95px; background:var(--panel); border:1px solid var(--border); border-radius:8px;
+    padding:4px 7px; display:flex; justify-content:space-between; align-items:center; font-size:12px; }
+  .res b { color:var(--gold2); font-size:13px; }
+  .panel { background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--border);
+    border-radius:12px; padding:12px; margin-bottom:10px; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+  .panel h2 { margin:0 0 8px; font-size:16px; color:var(--gold2); }
+  .tutorial { border-left:4px solid var(--gold); background:linear-gradient(90deg,rgba(214,168,79,.13),transparent);
+    padding:10px 11px; border-radius:0 10px 10px 0; }
+  .tutorial .step { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.8px; }
+  .tutorial .task { font-size:14px; margin-top:3px; }
+  .tutorial .hint { color:var(--muted); font-size:11px; margin-top:4px; line-height:1.35; }
+  .tabs { display:flex; gap:5px; margin-bottom:10px; }
+  .tab { flex:1; padding:9px 5px; border-radius:9px; border:1px solid var(--border);
+    background:var(--panel); color:var(--muted); font-size:12px; font-weight:bold; }
+  .tab.active { background:linear-gradient(#4a3522,#332419); color:var(--gold2); border-color:var(--gold); }
+  .buildwrap { display:grid; grid-template-columns:1fr; gap:10px; }
+  @media (min-width:700px) { .buildwrap { grid-template-columns:minmax(260px,340px) 1fr; align-items:start; } }
+  .boardpanel { display:flex; flex-direction:column; align-items:center; }
+  .board { width:100%; max-width:430px; aspect-ratio:1/1; background:#2b3a22;
+    border:4px solid #5e472e; border-radius:10px; padding:5px; position:relative;
+    box-shadow:inset 0 0 30px rgba(0,0,0,.45),0 8px 20px rgba(0,0,0,.35); }
+  .grid { position:absolute; inset:5px; display:grid; grid-template-columns:repeat(7,1fr); grid-template-rows:repeat(7,1fr); gap:2px; }
+  .cell { border-radius:3px; background:rgba(255,255,255,.03); border:1px solid rgba(0,0,0,.18); cursor:pointer; }
+  .cell.valid { background:rgba(240,207,135,.2); border-color:rgba(240,207,135,.5); }
+  .buildinglayer { position:absolute; inset:5px; display:grid; grid-template-columns:repeat(7,1fr);
+    grid-template-rows:repeat(7,1fr); gap:2px; pointer-events:none; }
+  .placed { pointer-events:auto; border-radius:5px; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; border:2px solid rgba(0,0,0,.35); cursor:pointer; overflow:hidden;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),0 2px 5px rgba(0,0,0,.35); transition:transform .1s; }
+  .placed:active { transform:scale(.97); }
+  .placed .picon { font-size:clamp(17px,4.8vw,27px); line-height:1; }
+  .placed .pname { font-size:clamp(6px,1.7vw,9px); color:#fff; text-shadow:0 1px 2px #000;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:95%; padding:0 2px; }
+  .placed .plvl { position:absolute; top:2px; right:3px; font-size:7px; color:#fff; background:rgba(0,0,0,.55);
+    border-radius:6px; padding:0 3px; }
+  .b-verwaltung { background:linear-gradient(145deg,#8a6b3d,#5c4527); }
+  .b-steinbruch { background:linear-gradient(145deg,#77716a,#4a4641); }
+  .b-foersterei { background:linear-gradient(145deg,#4f7439,#2f4a22); }
+  .b-plantage { background:linear-gradient(145deg,#7d8f3e,#4f5e25); }
+  .b-lagerhaus { background:linear-gradient(145deg,#8a6238,#563b21); }
+  .b-kaserne { background:linear-gradient(145deg,#7d4038,#4e2621); }
+  .b-markt { background:linear-gradient(145deg,#8c7635,#57491e); }
+  .boardhint { font-size:11px; color:var(--muted); margin-top:7px; text-align:center; line-height:1.35; }
+  .buildcards { display:flex; flex-direction:column; gap:6px; }
+  .bcard { display:flex; align-items:center; gap:8px; padding:7px 8px; border:1px solid var(--border);
+    border-radius:9px; background:var(--panel); }
+  .bcard.sel { border-color:var(--gold2); box-shadow:0 0 0 2px rgba(240,207,135,.2); }
+  .bcard.locked { opacity:.45; filter:grayscale(.7); }
+  .bcard .bicon { font-size:22px; width:28px; text-align:center; }
+  .bcard .binfo { flex:1; min-width:0; }
+  .bcard h4 { margin:0; font-size:13px; color:var(--gold2); }
+  .bcard .sub { font-size:10px; color:var(--muted); line-height:1.3; }
+  .bcard .cost { font-size:10px; color:#d9b878; margin-top:1px; }
+  .selected-info { margin-top:8px; padding:9px; border:1px solid var(--border); border-radius:9px;
+    background:#211811; font-size:12px; line-height:1.4; }
+  .selected-info b { color:var(--gold2); }
+  .trade-row { display:grid; grid-template-columns:1.2fr 1fr auto; gap:6px; align-items:center;
+    padding:8px 0; border-bottom:1px dashed #4a3626; font-size:13px; }
+  .trade-row:last-child { border-bottom:0; }
+  .tname { color:var(--gold2); }
+  .price { color:#a9cf82; font-size:11px; }
+  .trade-row input { width:100%; min-width:0; background:#1c140f; color:var(--text);
+    border:1px solid var(--border); border-radius:7px; padding:7px; font-family:inherit; font-size:13px; }
+  .market-note { color:var(--muted); font-size:11px; line-height:1.4; margin-top:8px; }
+  .log { max-height:190px; overflow-y:auto; font-size:12px; color:var(--muted); line-height:1.45; }
+  .log div { padding:3px 0; border-bottom:1px solid rgba(92,68,48,.35); }
+  .log .good { color:#a9cf82; } .log .bad { color:#e09186; }
+  .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%) translateY(18px);
+    background:#2f2218; border:1px solid var(--gold); color:var(--text); padding:10px 15px;
+    border-radius:9px; font-size:12px; z-index:100; opacity:0; pointer-events:none;
+    transition:all .22s; max-width:90vw; text-align:center; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+#startScreen:not(.hidden){display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);background:#201810}
+.maphead{position:relative;inset:auto;transform:none;width:auto;padding:6px;grid-row:1;grid-column:1}
+.mapframe{position:relative;inset:auto;grid-row:2;grid-column:1;min-height:0;background:#506f68}
+.fantasymap{background:transparent}
+.startpanel{position:relative;inset:auto;transform:none;grid-row:3;grid-column:1;width:auto;max-width:none;padding:8px;max-height:42dvh;overflow:auto;background:#201810}
+.startpanel .plotinfo,.startpanel #startBtn{position:static;inset:auto;transform:none;width:100%;margin:0;max-width:none}
+.startpanel .plotinfo{min-height:0;padding:7px}
+.namefields{margin:0}
+.mapcontrols{top:60px;right:6px}.legendbtn{top:60px;left:6px}.maplegend{top:100px;left:6px}
+.landscape{position:absolute;z-index:11;right:6px;bottom:6px;padding:5px 8px}
+@media (orientation:landscape){
+ #startScreen:not(.hidden){grid-template-columns:minmax(0,1fr) clamp(210px,29vw,320px);grid-template-rows:auto minmax(0,1fr)}
+ .startpanel{grid-row:1 / 3;grid-column:2;max-height:none;justify-content:safe center;border-left:1px solid var(--border)}
+ .mapcontrols{right:calc(clamp(210px,29vw,320px) + 6px)}
+ .landscape{right:calc(clamp(210px,29vw,320px) + 6px)}
+}
+
+#rotate{display:none;position:fixed;inset:0;z-index:999;background:#17110d;color:var(--gold2);align-items:center;justify-content:center;text-align:center;font-size:20px;line-height:1.6;padding:30px}
+@media (orientation:portrait){#rotate{display:flex}}
+#game{position:fixed;inset:0;max-width:none;margin:0;padding:0;overflow:hidden;background:#233019}
+#cityview{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center}
+#board{position:relative;box-shadow:0 0 0 3px #5e472e,0 0 40px rgba(0,0,0,.6)}
+#board .cell{position:absolute;border:0;border-radius:0;background:transparent;font-size:.55em;display:flex;align-items:center;justify-content:center}
+#board .cell.valid{background:rgba(240,207,135,.35);outline:1px solid rgba(255,243,201,.7);outline-offset:-1px}
+#board .cell.bad{background:rgba(168,79,69,.28)}
+#grid,#buildingLayer{position:absolute;inset:0;display:block}
+#buildingLayer{pointer-events:none}
+#buildingLayer .placed{position:absolute;pointer-events:auto}
+#hud{position:absolute;top:0;left:0;right:0;height:42px;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:linear-gradient(rgba(20,14,10,.92),rgba(20,14,10,.55));border-bottom:1px solid var(--border)}
+.hudname b{color:var(--gold2);font-size:14px;display:block;line-height:1.1}.hudname small{color:var(--muted);font-size:9px}
+.hudres{display:flex;gap:7px;margin-right:78px}.hudres span{background:rgba(42,31,24,.9);border:1px solid var(--border);border-radius:8px;padding:3px 8px;font-size:12px;white-space:nowrap}.hudres b{color:var(--gold2)}
+#tutbox{position:absolute;top:48px;left:8px;z-index:15;max-width:min(300px,32vw);padding:6px 9px;background:rgba(36,26,19,.88);border-left:3px solid var(--gold);border-radius:0 8px 8px 0;font-size:11px;line-height:1.3}
+#tutbox small{color:var(--muted);font-size:8px;text-transform:uppercase;letter-spacing:.7px}#tutbox #tutHint{color:var(--muted);font-size:10px;margin-top:2px}
+#sidebtns{position:absolute;top:48px;right:8px;z-index:21;display:flex;flex-direction:column;gap:6px}
+#sidebtns button{width:54px;height:50px;border-radius:10px;border:1px solid rgba(240,207,135,.5);background:rgba(42,31,24,.93);color:var(--gold2);font-size:20px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+#sidebtns button span{font-size:8px;font-family:Georgia,serif}#sidebtns button:active{transform:scale(.95)}
+#placebar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:22;display:flex;gap:10px;align-items:center;background:rgba(36,26,19,.95);border:1px solid var(--gold);border-radius:20px;padding:6px 8px 6px 14px;font-size:12px}
+#buildsheet{position:absolute;left:0;right:0;bottom:0;z-index:30;background:rgba(30,22,16,.97);border-top:2px solid var(--gold);padding:6px 10px 10px}
+.sheethead{display:flex;justify-content:space-between;align-items:center;color:var(--gold2);margin-bottom:5px}
+.closex{width:30px;height:28px;border-radius:7px;border:1px solid var(--border);background:var(--panel);color:var(--gold2)}
+#buildCards{display:flex;gap:7px;overflow-x:auto;padding-bottom:3px}
+#buildCards .bcard{flex:0 0 150px;flex-direction:column;align-items:stretch;gap:3px;padding:7px}
+#buildCards .bcard .bicon{width:auto;text-align:left}
+#buildCards .bcard.noafford .cost{color:#e09186}
+#modal{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:10px}
+.modalbox{width:min(560px,92vw);max-height:92dvh;overflow:auto;background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:10px 12px}
+#buildinfo{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:25;width:min(360px,70vw);margin:0;padding:10px;background:rgba(36,26,19,.97);border:1px solid var(--gold);border-radius:11px;font-size:12px}
+#buildinfo .row{display:flex;gap:6px;margin-top:6px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <div class="maphead">
+    <span class="maptitle-ui">Die Reiche von Ardun</span>
+    <span class="maphint">Karte ziehen · mit zwei Fingern zoomen</span>
+  </div>
+
+  <div class="mapframe" id="mapframe">
+    <svg class="fantasymap" id="fantasymap" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-label="Fantasy-Karte von Ardun">
+      <defs>
+        <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#7d9c93"/><stop offset="1" stop-color="#506f68"/>
+        </linearGradient>
+        <linearGradient id="landGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e2d0a4"/><stop offset=".55" stop-color="#d2bd90"/><stop offset="1" stop-color="#bfa678"/>
+        </linearGradient>
+        <filter id="paperNoise">
+          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch" result="noise"/>
+          <feColorMatrix in="noise" type="saturate" values="0"/>
+          <feComponentTransfer><feFuncA type="linear" slope="0.055"/></feComponentTransfer>
+        </filter>
+        <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="rough"><feTurbulence baseFrequency="0.025" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4"/></filter>
+        <symbol id="tree" viewBox="0 0 20 30">
+          <path d="M10 2 L17 14 L13 14 L18 24 L2 24 L7 14 L3 14 Z" fill="#506d39" stroke="#334923" stroke-width="1"/>
+          <rect x="9" y="23" width="2" height="6" fill="#5e432b"/>
+        </symbol>
+        <symbol id="peak" viewBox="0 0 40 34">
+          <path d="M2 32 L20 2 L38 32 Z" fill="#8f8374" stroke="#54483b" stroke-width="1.4"/>
+          <path d="M13 15 L20 2 L27 15 L23 13 L20 17 L16 13 Z" fill="#e7ddc6" opacity=".9"/>
+        </symbol>
+      </defs>
+
+      <!-- Meer -->
+      <rect width="1000" height="700" fill="url(#seaGrad)"/>
+      <g stroke="#aac3ba" fill="none" opacity=".35" stroke-width="1">
+        <path d="M40 570 q18 -8 36 0 t36 0"/><path d="M80 610 q18 -8 36 0 t36 0"/>
+        <path d="M20 640 q18 -8 36 0 t36 0"/><path d="M780 620 q18 -8 36 0 t36 0"/>
+        <path d="M850 660 q18 -8 36 0 t36 0"/><path d="M900 590 q18 -8 36 0 t36 0"/>
+        <path d="M60 490 q18 -8 36 0 t36 0"/><path d="M40 440 q18 -8 36 0 t36 0"/>
+      </g>
+
+      <!-- Landmasse -->
+      <path id="landmass" d="M118 78 C 250 26, 540 18, 760 54 C 892 78, 950 160, 936 282
+               C 926 372, 958 452, 892 540 C 818 640, 646 666, 510 650
+               C 380 636, 276 610, 206 556 C 126 494, 84 412, 78 314
+               C 72 226, 58 128, 118 78 Z"
+            fill="url(#landGrad)" stroke="#6f5839" stroke-width="2.2"/>
+      <path d="M118 78 C 250 26, 540 18, 760 54 C 892 78, 950 160, 936 282
+               C 926 372, 958 452, 892 540 C 818 640, 646 666, 510 650
+               C 380 636, 276 610, 206 556 C 126 494, 84 412, 78 314
+               C 72 226, 58 128, 118 78 Z"
+            fill="none" stroke="#f0e2bd" stroke-width=".8" opacity=".6" transform="translate(0,3)"/>
+
+      <!-- Regionale Farbtöne -->
+      <path d="M100 80 C 220 30, 500 24, 700 60 L 640 210 C 520 190, 350 200, 180 240 Z" fill="#7f9660" opacity=".28"/>
+      <path d="M640 330 C 760 310, 890 330, 925 410 C 900 500, 790 560, 700 540 Z" fill="#b7a35e" opacity=".22"/>
+      <path d="M150 390 C 260 370, 350 420, 380 520 C 320 600, 200 580, 130 510 Z" fill="#8b8172" opacity=".26"/>
+
+      <!-- Flüsse -->
+      <g fill="none" stroke="#6d8f8a" stroke-linecap="round" opacity=".85">
+        <path d="M430 90 C 420 150, 470 210, 442 270 C 415 330, 455 390, 430 455 C 410 505, 440 560, 470 620" stroke-width="4"/>
+        <path d="M700 100 C 680 160, 720 220, 690 280 C 660 340, 700 400, 680 450" stroke-width="3"/>
+        <path d="M250 140 C 300 200, 260 260, 310 320 C 350 370, 330 430, 350 490" stroke-width="2.5"/>
+      </g>
+      <g fill="none" stroke="#a9c1b6" stroke-width=".8" opacity=".7">
+        <path d="M430 90 C 420 150, 470 210, 442 270 C 415 330, 455 390, 430 455 C 410 505, 440 560, 470 620"/>
+        <path d="M700 100 C 680 160, 720 220, 690 280 C 660 340, 700 400, 680 450"/>
+      </g>
+
+      <!-- Straßen -->
+      <path d="M270 500 C 360 450, 430 400, 510 350 C 590 300, 650 250, 730 210"
+            fill="none" stroke="#8b6b44" stroke-width="2" stroke-dasharray="6 5" opacity=".75"/>
+      <path d="M510 350 C 560 420, 610 470, 690 510"
+            fill="none" stroke="#8b6b44" stroke-width="2" stroke-dasharray="6 5" opacity=".7"/>
+
+      <!-- Wälder & Berge (per JS gefüllt) -->
+      <g id="forestLayer"></g>
+      <g id="mountainLayer"></g>
+
+      <!-- Regionsnamen -->
+      <text class="regionlabel" x="300" y="112">NORDWALD</text>
+      <text class="regionlabel" x="775" y="165">OSTMARK</text>
+      <text class="regionlabel" x="230" y="405">SILBERKAMM</text>
+      <text class="regionlabel" x="610" y="380">SONNENAU</text>
+      <text class="regionlabel" x="560" y="595">NEBELMOOR</text>
+
+      <!-- Siedlungsorte (klickbar) -->
+      <g id="siteLayer"></g>
+
+      <!-- Kartentitel -->
+      <g>
+        <path d="M300 25 L700 25 L690 66 L310 66 Z" fill="#e5d5ac" opacity=".75" stroke="#6b5133" stroke-width="1"/>
+        <text class="maptitle" x="500" y="52">ARDUN</text>
+        <text class="mapsub" x="500" y="63">DIE ALTEN REICHE</text>
+      </g>
+
+      <!-- Kompass -->
+      <g transform="translate(910,610)" opacity=".8">
+        <circle r="31" fill="#e7d7af" stroke="#5b442c" stroke-width="1.4"/>
+        <path d="M0 -27 L7 0 L0 27 L-7 0 Z" fill="#8b6740"/>
+        <path d="M0 -27 L7 0 L0 0 Z" fill="#5a3d24"/>
+        <path d="M-27 0 L0 -7 L27 0 L0 7 Z" fill="#b79a69" opacity=".8"/>
+        <text x="0" y="-36" text-anchor="middle" font-size="10" fill="#4b3420" font-family="Georgia">N</text>
+      </g>
+
+      <!-- Dekorative Grenze -->
+      <rect x="7" y="7" width="986" height="686" rx="8" fill="none" stroke="#5b442c" stroke-width="2" opacity=".55"/>
+      <rect x="13" y="13" width="974" height="674" rx="6" fill="none" stroke="#5b442c" stroke-width=".7" opacity=".4"/>
+      <rect width="1000" height="700" fill="#6b4d2c" opacity=".035" filter="url(#paperNoise)"/>
+    </svg>
+  </div>
+
+  <button class="legendbtn" id="legendBtn">Legende</button>
+  <div class="maplegend hidden" id="legendBox">
+    <span><span class="dot" style="background:#506d39"></span>Wald · Holz</span>
+    <span><span class="dot" style="background:#8f8374"></span>Berge · Stein</span>
+    <span><span class="dot" style="background:#b7a35e"></span>Ebenen · Pflanzen</span>
+    <span><span class="dot" style="background:#8b6740"></span>Straßen · Handel</span>
+  </div>
+
+  <div class="mapcontrols">
+    <button id="zoomIn" aria-label="Hineinzoomen">+</button>
+    <button id="zoomOut" aria-label="Herauszoomen">−</button>
+    <button id="zoomReset" aria-label="Ansicht zurücksetzen">⌂</button>
+  </div>
+
+  <button class="btn small landscape" id="landscapeBtn">Querformat</button><div class="startpanel">
+    <div class="namefields">
+      <label>Herrscher<input id="rulerName" maxlength="18" placeholder="Dein Name"></label>
+      <label>Stadt<input id="cityName" maxlength="20" placeholder="Stadtname"></label>
+    </div>
+    <div class="plotinfo" id="plotinfo">
+      <h3>Wähle deinen Siedlungsort</h3>
+      <p>Tippe auf freies Land, um deinen Bauplatz zu wählen.</p>
+    </div>
+    <button class="btn gold" id="startBtn" disabled>Stadt gründen</button>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <div id="cityview"><div id="board"><div id="grid"></div><div id="buildingLayer"></div></div></div>
+  <div id="hud">
+    <div class="hudname"><b id="cityLabel">Stadt</b><small id="locLabel"></small></div>
+    <div class="hudres">
+      <span id="resTaler">🪙 <b>0</b></span><span id="resHolz">🪵 <b>0</b></span>
+      <span id="resStein">🪨 <b>0</b></span><span id="resPflanzen">🌿 <b>0</b></span>
+    </div>
+  </div>
+  <div id="tutbox"><small id="tutStep"></small><div id="tutTask"></div><div id="tutHint"></div></div>
+  <div id="sidebtns">
+    <button data-menu="build" title="Bauen">🔨<span>Bauen</span></button>
+    <button data-menu="trade" title="Handel">⚖️<span>Handel</span></button>
+    <button data-menu="log" title="Chronik">📜<span>Chronik</span></button>
+    <button id="saveBtn" title="Speichern">💾<span>Sichern</span></button>
+  </div>
+  <div id="placebar" class="hidden"><span id="placeText"></span><button class="btn small" id="cancelPlace">Abbrechen</button></div>
+  <div id="buildsheet" class="hidden"><div class="sheethead"><b>Bauen</b><button class="closex" data-close>✕</button></div><div id="buildCards"></div></div>
+  <div id="modal" class="hidden"><div class="modalbox"><div class="sheethead"><b id="modalTitle"></b><button class="closex" data-close>✕</button></div><div id="modalBody"></div></div></div>
+  <div id="buildinfo" class="hidden"></div>
+</div>
+<div id="rotate"><div>📱↻<br>Bitte drehe dein Handy ins Querformat</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const RES_LABEL = { taler:'Taler', holz:'Holz', stein:'Stein', pflanzen:'Pflanzen' };
+const RES_ICON = { taler:'🪙', holz:'🪵', stein:'🪨', pflanzen:'🌿' };
+const GRID = 7;
+
+const SITES = [
+  { id:'nordwald', name:'Nordwald', x:300, y:95, terrain:'Wald', mods:{holz:1.55,stein:0.75,pflanzen:0.9},
+    desc:'Uralte Nadelwälder bedecken das Land. Holz ist hier reichlich, doch der steinige Boden macht den Ackerbau mühsam.' },
+  { id:'wolfsgrund', name:'Wolfsgrund', x:460, y:130, terrain:'Wald', mods:{holz:1.45,stein:0.85,pflanzen:1.0},
+    desc:'Ein stilles Waldtal an der alten Straße. Wölfe streifen hier umher, aber die Wälder sind ergiebig.' },
+  { id:'kreuzstein', name:'Kreuzstein', x:650, y:190, terrain:'Handelsstraße', mods:{holz:1.05,stein:1.0,pflanzen:1.1,taler:1.25},
+    desc:'Hier kreuzen sich drei Handelsstraßen. Kein Rohstoff im Überfluss, doch Taler fließen leichter als anderswo.' },
+  { id:'silberkamm', name:'Silberkamm', x:235, y:345, terrain:'Gebirge', mods:{holz:0.8,stein:1.55,pflanzen:0.8},
+    desc:'Schroffe Gipfel und tiefe Stollen. Der Stein ist hart und reich an Erzen, doch Holz muss teuer eingekauft werden.' },
+  { id:'eisenhart', name:'Eisenhart', x:425, y:455, terrain:'Gebirge', mods:{holz:0.85,stein:1.45,pflanzen:0.85},
+    desc:'Eine Bergfeste an der Südstraße. Die Steinbrüche sind ergiebig, die Böden karg.' },
+  { id:'sonnenau', name:'Sonnenau', x:615, y:330, terrain:'Ebene', mods:{holz:0.95,stein:0.9,pflanzen:1.5},
+    desc:'Goldene Felder reichen bis zum Horizont. Pflanzen und Nahrung gedeihen prächtig, Bauholz ist knapp.' },
+  { id:'koenigsfeld', name:'Königsfeld', x:760, y:435, terrain:'Ebene', mods:{holz:1.0,stein:0.95,pflanzen:1.4},
+    desc:'Fruchtbares Kronland im Osten. Die Scheunen sind voll, doch die Wälder wurden längst gerodet.' },
+  { id:'hafenwind', name:'Hafenwind', x:185, y:515, terrain:'Küste', mods:{holz:1.0,stein:1.05,pflanzen:1.05,taler:1.2},
+    desc:'Ein rauer Hafen an der westlichen See. Fisch und Handel ernähren die Stadt, Rohstoffe sind ausgeglichen.' },
+  { id:'nebelmoor', name:'Nebelmoor', x:520, y:555, terrain:'Moor', mods:{holz:1.15,stein:0.95,pflanzen:1.25},
+    desc:'Dunst liegt über den Mooren. Torf und seltene Kräuter gedeihen hier, doch feste Straßen fehlen.' }
+];
+
+const BUILDINGS = [
+  { id:'verwaltung', name:'Verwaltungsgebäude', icon:'🏛️', cost:{holz:100,stein:80}, base:{taler:0.25}, tut:0, size:2, desc:'Herz der Stadt. Erhebt Steuern.' },
+  { id:'steinbruch', name:'Steinbruch', icon:'🪨', cost:{holz:60,stein:40}, base:{stein:0.42}, tut:1, size:2, desc:'Fördert Stein aus dem Fels.' },
+  { id:'foersterei', name:'Försterei', icon:'🪓', cost:{holz:60,stein:20}, base:{holz:0.50}, tut:2, size:2, desc:'Schlägt Holz und pflanzt nach.' },
+  { id:'plantage', name:'Plantage', icon:'🌿', cost:{holz:40,stein:30}, base:{pflanzen:0.36}, tut:3, size:2, desc:'Liefert Pflanzen für Handel und Nahrung.' },
+  { id:'lagerhaus', name:'Lagerhaus', icon:'📦', cost:{holz:80,stein:60}, base:{}, tut:4, size:2, desc:'Erhöht die Lagerkapazität.' },
+  { id:'kaserne', name:'Kaserne', icon:'⚔️', cost:{holz:120,stein:100,taler:150}, base:{}, tut:99, size:2, desc:'Bildet Wachmannschaften aus.' },
+  { id:'markt', name:'Marktplatz', icon:'⚖️', cost:{holz:100,stein:80,taler:100}, base:{}, tut:99, size:2, desc:'Verbessert deine Verkaufspreise.' }
+];
+
+const TUTORIAL = [
+  { task:'Setze das Verwaltungsgebäude auf dein Land.', hint:'Wähle das Verwaltungsgebäude in der Liste und tippe dann auf eine freie Fläche deines Grundstücks.' },
+  { task:'Platziere einen Steinbruch.', hint:'Steinbrüche gehören am besten in die Nähe der Berge – aber dein ganzes Grundstück ist bebaubar.' },
+  { task:'Platziere eine Försterei.', hint:'Im Norden bringt sie deutlich mehr Holz. Baue sie trotzdem, wo es dir gefällt.' },
+  { task:'Platziere eine Plantage.', hint:'Pflanzen brauchst du für Nahrung und für den Handel.' },
+  { task:'Platziere ein Lagerhaus.', hint:'Lagere überschüssige Rohstoffe, bevor sie verfallen.' },
+  { task:'Verkaufe 50 Holz im Handelsfenster.', hint:'Wechsle zum Reiter „Handel“. Der Holzpreis sinkt, je mehr du verkaufst.' }
+];
+
+let state = null;
+let chosenLocation = null;
+let selectedBuild = null;
+let selectedPlaced = null;
+let currentTab = 'build';
+let tickHandle = null;
+
+function siteDef(id) { return SITES.find(s => s.id === id); }
+function buildingDef(id) { return BUILDINGS.find(b => b.id === id); }
+
+/* ---------- Karte zeichnen ---------- */
+function seedRandom(seed) {
+  let s = seed;
+  return function() { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+}
+
+function drawForest(cx, cy, count, spread, seed) {
+  const rnd = seedRandom(seed);
+  const g = document.getElementById('forestLayer');
+  for (let i=0; i<count; i++) {
+    const x = cx + (rnd()-0.5)*spread;
+    const y = cy + (rnd()-0.5)*spread*0.65;
+    const s = 0.55 + rnd()*0.5;
+    const use = document.createElementNS('http://www.w3.org/2000/svg','use');
+    use.setAttribute('href','#tree');
+    use.setAttribute('x', x.toFixed(1));
+    use.setAttribute('y', y.toFixed(1));
+    use.setAttribute('width', (20*s).toFixed(1));
+    use.setAttribute('height', (30*s).toFixed(1));
+    use.setAttribute('opacity', (0.8 + rnd()*0.2).toFixed(2));
+    g.appendChild(use);
+  }
+}
+
+function drawRange(x1,y1,x2,y2,count,seed,scale=1) {
+  const rnd = seedRandom(seed);
+  const g = document.getElementById('mountainLayer');
+  for (let i=0; i<count; i++) {
+    const t = i/(count-1);
+    const x = x1 + (x2-x1)*t + (rnd()-0.5)*40;
+    const y = y1 + (y2-y1)*t + (rnd()-0.5)*30;
+    const s = (0.65 + rnd()*0.55)*scale;
+    const use = document.createElementNS('http://www.w3.org/2000/svg','use');
+    use.setAttribute('href','#peak');
+    use.setAttribute('x', (x-20*s).toFixed(1));
+    use.setAttribute('y', (y-34*s).toFixed(1));
+    use.setAttribute('width', (40*s).toFixed(1));
+    use.setAttribute('height', (34*s).toFixed(1));
+    g.appendChild(use);
+  }
+}
+
+function drawLandscape() {
+  drawForest(270, 155, 38, 190, 11);
+  drawForest(420, 185, 24, 150, 23);
+  drawForest(335, 240, 20, 130, 37);
+  drawForest(590, 470, 18, 140, 51);
+  drawForest(430, 545, 26, 170, 67);
+  drawForest(740, 250, 12, 100, 73);
+
+  drawRange(160, 390, 320, 330, 13, 101, 1.05);
+  drawRange(320, 350, 390, 300, 7, 103, 0.85);
+  drawRange(350, 470, 490, 430, 9, 107, 0.9);
+  drawRange(720, 110, 860, 150, 7, 109, 0.7);
+}
+
+function drawSites() {
+  const layer = document.getElementById('siteLayer');
+  SITES.forEach((s, i) => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('class','site');
+    g.setAttribute('data-site', s.id);
+    g.setAttribute('tabindex','0');
+    g.innerHTML = `
+      <circle class="ring" cx="${s.x}" cy="${s.y}" r="17"></circle>
+      <circle class="dot" cx="${s.x}" cy="${s.y}" r="8"></circle>
+      <text class="num" x="${s.x}" y="${s.y}">${i+1}</text>
+      <text class="label" x="${s.x}" y="${s.y+29}">${s.name}</text>`;
+    g.addEventListener('click', () => chooseSite(s.id, g));
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') chooseSite(s.id, g); });
+    layer.appendChild(g);
+  });
+}
+
+function showLocationInfo(loc, title) {
+  const info = document.getElementById('plotinfo');
+  info.innerHTML = `
+    <h3>${title}</h3>
+    <p>${loc.desc}</p>
+    <div class="bonuses">
+      <span class="pill">🪵 Holz ×${loc.mods.holz.toFixed(2)}</span>
+      <span class="pill">🪨 Stein ×${loc.mods.stein.toFixed(2)}</span>
+      <span class="pill">🌿 Pflanzen ×${loc.mods.pflanzen.toFixed(2)}</span>
+      ${loc.mods.taler ? `<span class="pill">🪙 Taler ×${loc.mods.taler.toFixed(2)}</span>` : ''}
+    </div>`;
+  document.getElementById('startBtn').disabled = false;
+}
+
+function chooseSite(id, el) {
+  if (suppressSiteClick) { suppressSiteClick = false; return; }
+  const s = siteDef(id);
+  chosenLocation = s;
+  document.querySelectorAll('.site').forEach(x => x.classList.remove('chosen'));
+  el.classList.add('chosen');
+  hidePlayerPin();
+  showLocationInfo(s, `${s.name} · ${s.terrain}`);
+}
+
+function nearestSite(x, y) {
+  let best = SITES[0], bestD = Infinity;
+  for (const s of SITES) {
+    const d = Math.hypot(s.x-x, s.y-y);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+
+function hidePlayerPin() {
+  const pin = document.getElementById('playerPin');
+  if (pin) pin.remove();
+}
+
+function showPlayerPin(x, y) {
+  hidePlayerPin();
+  const layer = document.getElementById('siteLayer');
+  const ns = 'http://www.w3.org/2000/svg';
+  const g = document.createElementNS(ns, 'g');
+  g.setAttribute('id', 'playerPin');
+  g.innerHTML = `
+    <circle cx="${x}" cy="${y}" r="15" fill="rgba(122,59,37,.35)" stroke="#fff3c9" stroke-width="2"></circle>
+    <circle cx="${x}" cy="${y}" r="6" fill="#7a3b25" stroke="#fff3c9" stroke-width="1.5"></circle>
+    <text x="${x}" y="${y+27}" text-anchor="middle" font-family="Georgia,serif" font-size="10"
+      font-weight="bold" fill="#2a1c10" paint-order="stroke" stroke="#e4d4ac" stroke-width="3">Dein Platz</text>`;
+  layer.appendChild(g);
+}
+
+function choosePoint(x, y) {
+  const land = document.getElementById('landmass');
+  const svg = document.getElementById('fantasymap');
+  const pt = svg.createSVGPoint();
+  pt.x = x; pt.y = y;
+  if (land && !land.isPointInFill(pt)) { toast('Dort ist Wasser. Wähle festes Land.'); return; }
+  const near = nearestSite(x, y);
+  const loc = {
+    id:'custom', x, y, name:near.name, terrain:near.terrain, mods:{...near.mods},
+    desc:`Eigener Bauplatz nahe ${near.name}. Das Gelände hier entspricht der umliegenden Region.`
+  };
+  chosenLocation = loc;
+  document.querySelectorAll('.site').forEach(el => el.classList.remove('chosen'));
+  showPlayerPin(x, y);
+  showLocationInfo(loc, `Eigener Bauplatz · nahe ${near.name}`);
+}
+
+/* ---------- Spielzustand ---------- */
+function freshState(loc, city, ruler) {
+  return {
+    city: city || 'Neue Siedlung', ruler: ruler || '', site:loc.id, siteData:loc,
+    res:{taler:500,holz:500,stein:400,pflanzen:120},
+    buildings:[], nextId:1, sold:{holz:0,stein:0,pflanzen:0}, tut:0, soldWood:0,
+    log:[], lastTick:Date.now()
+  };
+}
+
+function currentSite() { return state.siteData || siteDef(state.site); }
+function modsFor() { return currentSite().mods; }
+
+function fmt(n) {
+  if (n >= 10000) return Math.floor(n).toLocaleString('de-DE');
+  if (n >= 100) return Math.floor(n).toString();
+  return (Math.round(n*10)/10).toLocaleString('de-DE');
+}
+function toast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('show'), 2300);
+}
+function addLog(msg, cls='') {
+  state.log.unshift({msg, cls, time:new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})});
+  if (state.log.length > 50) state.log.pop();
+}
+
+/* ---------- Spielstart ---------- */
+const GW=14, GH=8;
+let cell=40, openMenu=null, infoId=null;
+TUTORIAL[0].hint='Tippe rechts auf 🔨 Bauen, wähle das Gebäude und setze es auf freies Land.';
+TUTORIAL[5].hint='Öffne ⚖️ Handel. Der Holzpreis sinkt, je mehr du verkaufst.';
+const TERR_BG={Wald:'#2c4a25',Gebirge:'#4b4a42',Ebene:'#5d6a2f',Küste:'#3f5f48',Moor:'#3d4f3a',Handelsstraße:'#55633a'};
+const DECOR={Wald:'🌲',Gebirge:'⛰️',Ebene:'🌾',Küste:'🌴',Moor:'🌿',Handelsstraße:'🌳'};
+function startGame(){
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{});}catch(e){}
+  if(!state.log.length)addLog('Deine Siedlung wurde gegründet.','good');
+  buildGrid(); layout(); renderAll();
+  if(tickHandle)clearInterval(tickHandle);
+  state.lastTick=Date.now(); tickHandle=setInterval(tick,1000);
+}
+function layout(){
+  const board=document.getElementById('board'); if(!board)return;
+  const W=innerWidth,H=innerHeight-42;
+  cell=Math.max(16,Math.floor(Math.min(W/GW,H/GH)));
+  board.style.width=cell*GW+'px'; board.style.height=cell*GH+'px';
+  const cv=document.getElementById('cityview'); cv.style.paddingTop='42px';
+  cv.style.alignItems='center';
+  const terr=state?currentSite().terrain:'Wald';
+  document.getElementById('game').style.background=TERR_BG[terr]||'#233019';
+  board.style.background=`repeating-conic-gradient(rgba(255,255,255,.045) 0 25%,transparent 0 50%) 0 0/${cell*2}px ${cell*2}px,${TERR_BG[terr]||'#2c4a25'}`;
+  document.querySelectorAll('#grid .cell').forEach(c=>pos(c,+c.dataset.x,+c.dataset.y,1,1));
+  document.querySelectorAll('#buildingLayer .placed').forEach(el=>{const b=state.buildings.find(x=>x.id==el.dataset.id);if(b){const d=buildingDef(b.type);pos(el,b.x,b.y,d.size,d.size);}});
+}
+function pos(el,x,y,w,h){el.style.left=x*cell+'px';el.style.top=y*cell+'px';el.style.width=w*cell+'px';el.style.height=h*cell+'px';el.style.fontSize=cell*.5+'px';}
+function buildGrid(){
+  const grid=document.getElementById('grid'); grid.innerHTML='';
+  const decor=DECOR[currentSite().terrain]||'🌲'; let r=7;
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
+    const c=document.createElement('div'); c.className='cell'; c.dataset.x=x; c.dataset.y=y;
+    r=(r*9301+49297)%233280; if(r/233280<.14)c.textContent=decor;
+    c.addEventListener('click',()=>cellClick(x,y)); grid.appendChild(c);
+  }
+}
+function occupiedCells(){const set=new Set();for(const b of state.buildings){const d=buildingDef(b.type);for(let i=0;i<d.size;i++)for(let j=0;j<d.size;j++)set.add((b.x+i)+','+(b.y+j));}return set;}
+function canPlace(type,x,y){const d=buildingDef(type);if(x<0||y<0||x+d.size>GW||y+d.size>GH)return false;const o=occupiedCells();for(let i=0;i<d.size;i++)for(let j=0;j<d.size;j++)if(o.has((x+i)+','+(y+j)))return false;return true;}
+function cellClick(x,y){
+  closeInfo();
+  if(!selectedBuild)return;
+  const d=buildingDef(selectedBuild);
+  let px=Math.min(x,GW-d.size),py=Math.min(y,GH-d.size);
+  if(!canPlace(selectedBuild,px,py)){toast('Dort ist kein Platz.');return;}
+  if(!canAfford(d.cost)){toast('Nicht genug Rohstoffe für '+d.name+'.');return;}
+  spend(d.cost); state.buildings.push({id:state.nextId++,type:selectedBuild,x:px,y:py,level:1});
+  addLog(`${d.name} errichtet.`,'good');
+  if(state.tut<TUTORIAL.length&&d.tut===state.tut){state.tut++;if(state.tut>=TUTORIAL.length)addLog('Tutorial abgeschlossen!','good');}
+  selectedBuild=null; renderAll(); save(true);
+}
+function renderAll(){updateHud();renderTut();renderBuildings();renderPlaceBar();if(openMenu)renderMenu();}
+function updateHud(){
+  document.getElementById('cityLabel').textContent=state.city;
+  const s=currentSite();document.getElementById('locLabel').textContent=`${s.name} · ${s.terrain}${state.ruler?' · '+state.ruler:''}`;
+  for(const r of ['taler','holz','stein','pflanzen'])document.querySelector('#res'+r[0].toUpperCase()+r.slice(1)+' b').textContent=fmt(state.res[r]);
+  document.querySelectorAll('#buildCards .bcard').forEach(c=>c.classList.toggle('noafford',!canAfford(buildingDef(c.dataset.id).cost)));
+}
+function renderTut(){
+  const done=state.tut>=TUTORIAL.length,box=document.getElementById('tutbox');
+  box.classList.toggle('hidden',done&&!state.tutShown);
+  if(done){box.classList.add('hidden');return;}
+  const t=TUTORIAL[state.tut];
+  document.getElementById('tutStep').textContent='Tutorial · Schritt '+(state.tut+1)+'/'+TUTORIAL.length;
+  document.getElementById('tutTask').textContent=t.task; document.getElementById('tutHint').textContent=t.hint;
+}
+function renderBuildings(){
+  const layer=document.getElementById('buildingLayer'); layer.innerHTML='';
+  document.querySelectorAll('#grid .cell').forEach(c=>c.classList.remove('valid'));
+  if(selectedBuild)for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)if(canPlace(selectedBuild,x,y)){const c=document.querySelector(`#grid .cell[data-x="${x}"][data-y="${y}"]`);if(c)c.classList.add('valid');}
+  for(const b of state.buildings){
+    const d=buildingDef(b.type),el=document.createElement('div');
+    el.className='placed b-'+b.type; el.dataset.id=b.id;
+    el.innerHTML=`<span class="plvl">${b.level}</span><span class="picon" style="font-size:${cell*.8}px">${d.icon}</span><span class="pname" style="font-size:${Math.max(7,cell*.2)}px">${d.name}</span>`;
+    pos(el,b.x,b.y,d.size,d.size);
+    el.addEventListener('click',e=>{e.stopPropagation();if(selectedBuild)return;showInfo(b.id);});
+    layer.appendChild(el);
+  }
+}
+function renderPlaceBar(){
+  const bar=document.getElementById('placebar');bar.classList.toggle('hidden',!selectedBuild);
+  if(selectedBuild)document.getElementById('placeText').textContent=`${buildingDef(selectedBuild).name}: Tippe auf freies Land`;
+}
+function upgradeCost(b){const d=buildingDef(b.type),m=Math.pow(1.55,b.level),c={};for(const k in d.cost)c[k]=Math.ceil(d.cost[k]*m);return c;}
+function modsFor(){return currentSite().mods;}
+function productionFor(type,level){const d=buildingDef(type),m=modsFor(),o={};for(const k in d.base)o[k]=d.base[k]*level*(m[k]||1);return o;}
+function showInfo(id){infoId=id;renderInfo();}
+function closeInfo(){infoId=null;document.getElementById('buildinfo').classList.add('hidden');}
+function renderInfo(){
+  const box=document.getElementById('buildinfo'),b=state.buildings.find(x=>x.id===infoId);
+  if(!b){closeInfo();return;}
+  const d=buildingDef(b.type),cost=upgradeCost(b),prod=productionFor(b.type,b.level);
+  const pt=Object.keys(prod).length?Object.keys(prod).map(k=>`${RES_ICON[k]} +${prod[k].toFixed(2)}/s`).join(' · '):d.desc;
+  box.classList.remove('hidden');
+  box.innerHTML=`<b style="color:var(--gold2)">${d.icon} ${d.name}</b> · Stufe ${b.level}<div style="color:var(--muted);margin:3px 0">${pt}</div><div style="font-size:11px;color:#d9b878">Ausbau: ${Object.keys(cost).map(k=>RES_ICON[k]+' '+cost[k]).join(' · ')}</div><div class="row"><button class="btn small" id="upBtn" ${canAfford(cost)?'':'disabled'}>Ausbauen</button><button class="btn small" id="closeInfo">Schließen</button></div>`;
+  document.getElementById('upBtn').onclick=()=>{if(!canAfford(cost)){toast('Nicht genug Rohstoffe.');return;}spend(cost);b.level++;addLog(`${d.name} auf Stufe ${b.level} ausgebaut.`,'good');renderAll();renderInfo();save(true);};
+  document.getElementById('closeInfo').onclick=closeInfo;
+}
+/* ---------- Menüs ---------- */
+function setMenu(name){
+  closeInfo(); selectedBuild=null; openMenu=(openMenu===name?null:name);
+  renderAll(); renderMenu();
+}
+function renderMenu(){
+  const sheet=document.getElementById('buildsheet'),modal=document.getElementById('modal');
+  sheet.classList.toggle('hidden',openMenu!=='build');
+  modal.classList.toggle('hidden',openMenu!=='trade'&&openMenu!=='log');
+  if(openMenu==='build'){
+    const wrap=document.getElementById('buildCards');const sl=wrap.scrollLeft;wrap.innerHTML='';
+    for(const b of BUILDINGS){
+      const locked=b.tut!==99&&b.tut>state.tut,c=document.createElement('div');
+      c.className='bcard'+(locked?' locked':'')+(canAfford(b.cost)?'':' noafford'); c.dataset.id=b.id;
+      const prod=Object.keys(b.base).length?Object.keys(b.base).map(k=>`+${b.base[k]}/s ${RES_LABEL[k]}`).join(', '):b.desc;
+      c.innerHTML=`<div class="bicon">${b.icon}</div><h4>${b.name}</h4><div class="sub">${prod}</div><div class="cost">${Object.keys(b.cost).map(k=>RES_ICON[k]+' '+b.cost[k]).join(' · ')}</div><button class="btn small" ${locked?'disabled':''}>${locked?'Gesperrt':'Platzieren'}</button>`;
+      c.querySelector('button').onclick=()=>{if(locked)return;selectedBuild=b.id;openMenu=null;renderAll();renderMenu();};
+      wrap.appendChild(c);
+    }
+    wrap.scrollLeft=sl;
+  }
+  if(openMenu==='trade'){
+    document.getElementById('modalTitle').textContent='⚖️ Handelsfenster';
+    const body=document.getElementById('modalBody');
+    if(!body.querySelector('.trade-row')||body.dataset.kind!=='trade'){
+      body.dataset.kind='trade';body.innerHTML='';
+      for(const r of ['holz','stein','pflanzen']){const row=document.createElement('div');row.className='trade-row';row.innerHTML=`<span class="tname">${RES_ICON[r]} ${RES_LABEL[r]}<br><span class="price" id="price-${r}"></span></span><input type="number" min="1" step="1" value="50" id="qty-${r}"><button class="btn small" data-sell="${r}">Verkaufen</button>`;body.appendChild(row);}
+      const n=document.createElement('p');n.className='market-note';n.textContent='Der Preis sinkt, je mehr du verkaufst.';body.appendChild(n);
+      body.querySelectorAll('[data-sell]').forEach(bt=>bt.onclick=()=>sell(bt.dataset.sell));
+    }
+    for(const r of ['holz','stein','pflanzen'])document.getElementById('price-'+r).textContent=marketPrice(r).toFixed(2)+' Taler / Stück · Bestand '+fmt(state.res[r]);
+  }
+  if(openMenu==='log'){
+    document.getElementById('modalTitle').textContent='📜 Chronik';
+    const body=document.getElementById('modalBody');body.dataset.kind='log';
+    body.innerHTML='<div class="log">'+(state.log.length?state.log.map(e=>`<div class="${e.cls||''}">[${e.time}] ${e.msg}</div>`).join(''):'<div>Noch keine Ereignisse.</div>')+'</div>';
+  }
+}
+function marketPrice(res){
+  const base={holz:4,stein:6,pflanzen:5}[res],sold=state.sold[res]||0,f=Math.pow(600/(600+sold),.5);
+  const mb=1+.05*state.buildings.filter(b=>b.type==='markt').length,tb=modsFor().taler||1;
+  return Math.max(base*.35,base*f*mb*tb);
+}
+function sell(res){
+  const qty=Math.floor(Number(document.getElementById('qty-'+res).value));
+  if(!qty||qty<1){toast('Gib eine gültige Menge ein.');return;}
+  if(qty>state.res[res]){toast('So viel '+RES_LABEL[res]+' hast du nicht.');return;}
+  let total=0;for(let i=0;i<qty;i++){total+=marketPrice(res);state.sold[res]=(state.sold[res]||0)+1;}
+  state.res[res]-=qty;state.res.taler+=total;
+  addLog(`${qty} ${RES_LABEL[res]} für ${total.toFixed(1)} Taler verkauft.`,'good');
+  if(res==='holz'&&state.tut===TUTORIAL.length-1){state.soldWood+=qty;if(state.soldWood>=50){state.tut++;addLog('Tutorial abgeschlossen!','good');toast('Tutorial abgeschlossen!');}}
+  renderAll();save(true);
+}
+function tick(){
+  if(!state)return;const now=Date.now(),dt=Math.min(10,(now-state.lastTick)/1000);state.lastTick=now;
+  for(const b of state.buildings){const p=productionFor(b.type,b.level);for(const k in p)state.res[k]+=p[k]*dt;}
+  updateHud(); if(openMenu==='trade')renderMenu();
+}
+function canAfford(c){return Object.keys(c).every(k=>state.res[k]>=c[k]);}
+function spend(c){for(const k in c)state.res[k]-=c[k];}
+function save(quiet){try{localStorage.setItem('reichDesNordensV3',JSON.stringify(state));if(quiet!==true)toast('Spielstand gespeichert.');}catch(e){}}
+function load(){try{const raw=localStorage.getItem('reichDesNordensV3');if(!raw)return;state=JSON.parse(raw);if(!state||!state.site)return;state.lastTick=Date.now();startGame();}catch(e){state=null;}}
+document.getElementById('startBtn').addEventListener('click',()=>{
+  if(!chosenLocation)return;
+  state=freshState(chosenLocation,document.getElementById('cityName').value.trim(),document.getElementById('rulerName').value.trim());
+  startGame();
+});
+document.querySelectorAll('#sidebtns [data-menu]').forEach(b=>b.addEventListener('click',()=>setMenu(b.dataset.menu)));
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{openMenu=null;renderMenu();}));
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal'){openMenu=null;renderMenu();}});
+document.getElementById('cancelPlace').addEventListener('click',()=>{selectedBuild=null;renderAll();});
+document.getElementById('saveBtn').addEventListener('click',()=>save());
+window.addEventListener('resize',()=>{if(state){layout();renderBuildings();}});
+
+
+/* ---------- Karte bewegen und zoomen ---------- */
+let mapView = { x:0, y:0, scale:1 };
+let suppressSiteClick = false;
+const pointers = new Map();
+let dragStart = null, pinchStart = null, wasDrag = false;
+
+function clampMapView() {
+  const frame = document.getElementById('mapframe');
+  if (!frame) return;
+  const maxX = Math.max(0, (mapView.scale - 1) * frame.clientWidth / 2);
+  const maxY = Math.max(0, (mapView.scale - 1) * frame.clientHeight / 2);
+  mapView.x = Math.max(-maxX, Math.min(maxX, mapView.x));
+  mapView.y = Math.max(-maxY, Math.min(maxY, mapView.y));
+}
+function applyMapView() {
+  const svg = document.getElementById('fantasymap');
+  if (!svg) return;
+  clampMapView();
+  svg.style.transform = `translate(${mapView.x}px, ${mapView.y}px) scale(${mapView.scale})`;
+}
+function setZoom(next) {
+  next = Math.max(1, Math.min(4, next));
+  if (Math.abs(next - mapView.scale) < 0.001) return;
+  mapView.scale = next;
+  if (mapView.scale === 1) { mapView.x = 0; mapView.y = 0; }
+  applyMapView();
+}
+function resetMapView() {
+  mapView = { x:0, y:0, scale:1 };
+  applyMapView();
+}
+function setupMapInteraction() {
+  const frame = document.getElementById('mapframe');
+  const svg = document.getElementById('fantasymap');
+  if (!frame) return;
+
+  frame.addEventListener('pointerdown', e => {
+    if (e.target.closest('.mapcontrols') || e.target.closest('.startpanel')) return;
+    pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    frame.setPointerCapture(e.pointerId);
+    suppressSiteClick = false;
+    if (pointers.size === 1) {
+      dragStart = { x:e.clientX, y:e.clientY, mx:mapView.x, my:mapView.y };
+      wasDrag = false;
+      frame.classList.add('dragging');
+    } else if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      pinchStart = { dist:Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y), scale:mapView.scale };
+      dragStart = null;
+      wasDrag = true;
+    }
+  });
+
+  frame.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+
+    if (pointers.size === 2 && pinchStart) {
+      const pts = [...pointers.values()];
+      const dist = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+      if (pinchStart.dist > 0) mapView.scale = Math.max(1, Math.min(4, pinchStart.scale * dist / pinchStart.dist));
+      if (mapView.scale === 1) { mapView.x = 0; mapView.y = 0; }
+      applyMapView();
+      wasDrag = true;
+      return;
+    }
+    if (dragStart && pointers.size === 1) {
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      if (Math.hypot(dx,dy) > 6) wasDrag = true;
+      mapView.x = dragStart.mx + dx;
+      mapView.y = dragStart.my + dy;
+      applyMapView();
+    }
+  });
+
+  function endPointer(e) {
+    if (e.type === 'pointerup' && pointers.size === 1 && !wasDrag) {
+      const target = document.elementFromPoint(e.clientX, e.clientY);
+      if (target && svg.contains(target)) {
+        const site = target.closest('.site');
+        suppressSiteClick = false;
+        if (site) chooseSite(site.dataset.site, site);
+        else {
+          const point = new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+          choosePoint(point.x,point.y);
+        }
+      }
+    }
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      frame.classList.remove('dragging');
+      dragStart = null; pinchStart = null;
+      if (wasDrag) suppressSiteClick = true;
+      wasDrag = false;
+    } else if (pointers.size === 1) {
+      const pt = [...pointers.values()][0];
+      dragStart = { x:pt.x, y:pt.y, mx:mapView.x, my:mapView.y };
+      pinchStart = null;
+    }
+  }
+  frame.addEventListener('pointerup', endPointer);
+  frame.addEventListener('pointercancel', endPointer);
+
+  frame.addEventListener('wheel', e => {
+    if (e.target.closest('.startpanel')) return;
+    e.preventDefault();
+    setZoom(mapView.scale * (e.deltaY < 0 ? 1.12 : 0.89));
+  }, { passive:false });
+
+  document.getElementById('zoomIn').addEventListener('click', () => setZoom(mapView.scale * 1.25));
+  document.getElementById('zoomOut').addEventListener('click', () => setZoom(mapView.scale / 1.25));
+  document.getElementById('zoomReset').addEventListener('click', resetMapView);
+  document.getElementById('legendBtn').addEventListener('click', () => {
+    document.getElementById('legendBox').classList.toggle('hidden');
+  });
+}
+
+drawLandscape();
+drawSites();
+setupMapInteraction();
+window.addEventListener('resize', applyMapView);
+document.getElementById('landscapeBtn').onclick = async () => {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    await screen.orientation.lock('landscape');
+  } catch { toast('Dreh dein Handy ins Querformat. Falls nötig, aktiviere Auto-Drehen.'); }
+};
+load();
+</script>
+</body>
+</html>
