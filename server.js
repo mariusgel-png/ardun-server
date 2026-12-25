@@ -40,6 +40,7 @@ function logout(){localStorage.removeItem('ardun-player');me='';$('game').classL
 $('join').onclick=async()=>{let n=$('name').value.trim();if(!n)return $('err').textContent='Bitte gib einen Namen ein.';try{me=n;await api('join',{name:n});localStorage.setItem('ardun-player',n);await refresh()}catch(e){$('err').textContent=e.message}};
 $('name').value=me; if(me)act('join',{}).then(refresh).catch(()=>logout());setInterval(refresh,2500);
 </script></body></html>\`;
+const defs=[['Holzfäller','🪓','holz',30,2],['Steinbruch','⛏️','stein',40,2],['Plantagen','🌾','pflanzen',35,2],['Lagerhaus','🏚️','lager',60,0],['Kaserne','🛡️','kaserne',100,0]];
 function accrue(p){const now=Date.now(),dt=Math.min((now-p.last)/60000,60);for(const b of p.buildings){if(b.type==='Holzfäller')p.holz+=2*dt;if(b.type==='Steinbruch')p.stein+=2*dt;if(b.type==='Plantagen')p.pflanzen+=2*dt;}p.last=now;}
 function body(req){return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1e5)reject(Error('Zu groß'))});req.on('end',()=>{try{resolve(JSON.parse(s||'{}'))}catch{reject(Error('Ungültige Daten'))}});req.on('error',reject)})}
 const server=http.createServer(async(req,res)=>{const u=new URL(req.url,'http://localhost');if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'content-type'});return res.end()}
