@@ -3,6 +3,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { Pool } = require('pg');
+const pool = new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false}});
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const empty = () => ({players:{}, log:[], updated:Date.now()});
@@ -45,9 +47,9 @@ function accrue(p){const now=Date.now(),dt=Math.min((now-p.last)/60000,60);for(c
 function body(req){return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1e5)reject(Error('Zu groß'))});req.on('end',()=>{try{resolve(JSON.parse(s||'{}'))}catch{reject(Error('Ungültige Daten'))}});req.on('error',reject)})}
 const server=http.createServer(async(req,res)=>{const u=new URL(req.url,'http://localhost');if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'content-type'});return res.end()}
 if(u.pathname==='/health')return send(res,200,{ok:true,players:Object.keys(state.players).length});
-if(u.pathname==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html)}
+if(u.pathname==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return fs.createReadStream(path.join(__dirname,'index.html')).pipe(res)}
 if(!u.pathname.startsWith('/api/')){res.writeHead(404);return res.end('Not found')}
-try{let b=req.method==='POST'?await body(req):{},name=safe(b.name).trim();if(u.pathname==='/api/join'&&req.method==='POST'){if(name.length<2||name.length>18) return send(res,400,{error:'Name muss 2–18 Zeichen haben.'});if(!state.players[name]){state.players[name]={name,holz:100,stein:80,pflanzen:50,buildings:[],last:Date.now()};log(name+' hat sein Reich gegründet.')}return send(res,200,{ok:true})}
+try{let b=req.method==='POST'?await body(req):{},name=safe(b.name).trim();if(u.pathname==='/api/world'&&req.method==='GET'){const q=await pool.query("SELECT state, updated_at FROM public.ardun_world_state WHERE id='world'");const row=q.rows[0];return send(res,200,{state:row?row.state:null,updatedAt:row?new Date(row.updated_at).getTime():0});}if(u.pathname==='/api/world'&&req.method==='POST'){if(!b.state||typeof b.state!=='object'||Array.isArray(b.state)||!b.state.site||!b.state.res||!Array.isArray(b.state.buildings))return send(res,400,{error:'Ungültiger Spielstand.'});const q=await pool.query("INSERT INTO public.ardun_world_state (id,state,updated_at) VALUES ('world',$1::jsonb,NOW()) ON CONFLICT (id) DO UPDATE SET state=EXCLUDED.state,updated_at=NOW() RETURNING updated_at",[JSON.stringify(b.state)]);return send(res,200,{ok:true,updatedAt:new Date(q.rows[0].updated_at).getTime()});}if(u.pathname==='/api/join'&&req.method==='POST'){if(name.length<2||name.length>18) return send(res,400,{error:'Name muss 2–18 Zeichen haben.'});if(!state.players[name]){state.players[name]={name,holz:100,stein:80,pflanzen:50,buildings:[],last:Date.now()};log(name+' hat sein Reich gegründet.')}return send(res,200,{ok:true})}
 if(u.pathname==='/api/state'){Object.values(state.players).forEach(accrue);save();return send(res,200,{players:state.players,log:state.log})}
 if(!state.players[name])return send(res,401,{error:'Bitte zuerst der Welt beitreten.'});let p=state.players[name];accrue(p);
 if(u.pathname==='/api/build'){const d=defs.find(x=>x[0]===b.type);if(!d)return send(res,400,{error:'Unbekanntes Gebäude.'});if(p.holz<d[3])return send(res,400,{error:'Nicht genug Holz.'});if(p.buildings.length>=30)return send(res,400,{error:'Maximal 30 Gebäude.'});p.holz-=d[3];p.buildings.push({type:d[0]});log(name+' hat '+d[0]+' gebaut.');return send(res,200,{ok:true})}
