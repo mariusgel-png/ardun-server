@@ -829,16 +829,18 @@ function sell(res){
 function tick(){
   if(!state)return;const now=Date.now(),dt=Math.min(10,(now-state.lastTick)/1000);state.lastTick=now;
   for(const b of state.buildings){const p=productionFor(b.type,b.level);for(const k in p)state.res[k]+=p[k]*dt;}
-  updateHud(); if(openMenu==='trade')renderMenu();
+  updateHud(); if(openMenu==='trade')renderMenu(); if(Date.now()-lastRemoteSave>5000)save(true);
 }
 function canAfford(c){return Object.keys(c).every(k=>state.res[k]>=c[k]);}
 function spend(c){for(const k in c)state.res[k]-=c[k];}
-function save(quiet){try{localStorage.setItem('reichDesNordensV3',JSON.stringify(state));if(quiet!==true)toast('Spielstand gespeichert.');}catch(e){}}
-function load(){try{const raw=localStorage.getItem('reichDesNordensV3');if(!raw)return;state=JSON.parse(raw);if(!state||!state.site)return;state.lastTick=Date.now();startGame();}catch(e){state=null;}}
+let remoteVersion=0,localDirty=false,lastRemoteSave=0;
+function save(quiet){try{localStorage.setItem('reichDesNordensV3',JSON.stringify(state));}catch(e){} localDirty=true;fetch('/api/world',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({state})}).then(r=>r.ok?r.json():Promise.reject(new Error('Server-Speicherung fehlgeschlagen'))).then(d=>{remoteVersion=Number(d.updatedAt)||remoteVersion;localDirty=false;lastRemoteSave=Date.now();}).catch(e=>{console.warn(e);});if(quiet!==true)toast('Spielstand wird mit der gemeinsamen Welt synchronisiert.');}
+async function load(){try{const r=await fetch('/api/world');if(r.ok){const d=await r.json();if(d.state){state=d.state;remoteVersion=Number(d.updatedAt)||0;state.lastTick=Date.now();startGame();return;}}}catch(e){console.warn('Gemeinsamer Spielstand nicht erreichbar',e);}try{const raw=localStorage.getItem('reichDesNordensV3');if(!raw)return;state=JSON.parse(raw);if(!state||!state.site)return;state.lastTick=Date.now();startGame();}catch(e){state=null;}}
 document.getElementById('startBtn').addEventListener('click',()=>{
   if(!chosenLocation)return;
   state=freshState(chosenLocation,document.getElementById('cityName').value.trim(),document.getElementById('rulerName').value.trim());
   startGame();
+  save(true);
 });
 document.querySelectorAll('#sidebtns [data-menu]').forEach(b=>b.addEventListener('click',()=>setMenu(b.dataset.menu)));
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{openMenu=null;renderMenu();}));
