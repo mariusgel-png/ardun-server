@@ -1,9 +1,16 @@
 {
-  "name":"ardun-server",
-  "version":"1.1.0",
-  "private":true,
-  "description":"Die Reiche von Ardun - Multiplayer-Webspiel",
-  "main":"server.js",
-  "scripts":{"start":"node server.js"},
-  "engines":{"node":">=20"}
+  "name": "ardun-server",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Die Reiche von Ardun - Multiplayer-Webspiel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
+  }
 }
